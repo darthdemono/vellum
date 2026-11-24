@@ -62,7 +62,7 @@ Obsidian and other Markdown tools ignore the comment and show `1.`; vellum rende
 
 ### More site options
 
-`home` (a Markdown file used as the home page; the vault's own index moves to `indexSlug`, titled `indexTitle`), `meta: { show: true }` (a table of front matter fields such as the official source),
+`home` (a Markdown file used as the home page; the vault's own index moves to `indexSlug`, titled `indexTitle`; `indexAliases` lists old addresses that redirect to it), `meta: { show: true }` (a table of front matter fields such as the official source),
 `footnoteLabel` (the footnote section heading; a manual `## Footnotes` heading in a note is dropped so there is only one), `normalizeHeadings` (remap h5/h6-only pages to h2, h3),
 `tocDepth`, `baseSize`, `author`.
 

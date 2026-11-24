@@ -41,7 +41,7 @@ export async function build(site, { log = console.log } = {}) {
     // A hand-written introduction becomes the home page; the vault's own index moves to site.indexSlug.
     const raw = fs.readFileSync(site.home, 'utf8'), { fm, raw: fmRaw, body } = splitFrontmatter(raw)
     const old = pages.find((p) => p.slug === 'index')
-    if (old) { old.slug = site.indexSlug ?? 'index-page'; old.rel = old.slug + '.md'; if (old.title === 'index') old.title = site.indexTitle ?? 'Index' }
+    if (old) { old.slug = site.indexSlug ?? 'index-page'; old.rel = old.slug + '.md'; if (old.title === 'index') old.title = site.indexTitle ?? 'Index'; old.aliases = [...(old.aliases ?? []), ...(site.indexAliases ?? [])] }
     const now = new Date()
     pages.unshift({ rel: 'index.md', slug: 'index', fm, fmRaw, body, title: String(fm.title ?? site.title), tags: [], aliases: [], date: now, updated: now, dated: false, cssclasses: [], home: true })
   }
