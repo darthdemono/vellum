@@ -1,5 +1,6 @@
 import { esc, hrefOf } from './util.mjs'
 import { ICONS } from './icons.mjs'
+import { cleanDesc, isLegislation, jsonLd, ITEMPROP, legislationMicrodata, crumbList } from './seo.mjs'
 
 const fmtDate = (d) => d.toLocaleDateString('en-GB', { year: 'numeric', month: 'short', day: 'numeric' })
 
@@ -19,12 +20,17 @@ export function pageHtml(ctx, p) {
   // pages that share a title ("Endterm" in several courses) get their folder in the <title>
   const segs = p.slug.split('/'), parent = (segs[segs.length - 1] === 'index' ? segs[segs.length - 3] : segs[segs.length - 2])?.replace(/-/g, ' ')
   const pageName = ctx.dupTitles?.has(p.title) && parent ? `${p.title} (${parent})` : p.title
-  const title = p.slug === 'index' ? site.title : `${pageName} | ${site.title}`
-  const desc = p.desc || site.description || ''
+  const leg = isLegislation(p)
+  const cite = leg && p.fm.act_citation && !String(p.title).includes(p.fm.act_citation) ? ` (${p.fm.act_citation})` : ''   // "The Public Gambling Act, 1867 (Act No. II of 1867)" is what people search for
+  const title = p.slug === 'index' ? site.title : `${pageName}${cite} | ${site.title}`
+  const desc = cleanDesc(p.desc) || site.description || ''
   const og = `${base}/og/${p.slug}.png`
-  const crumbs = p.slug === 'index' || p.noCrumbs ? '' : '<nav class="crumbs"><a href="/">Home</a>' +
-    p.slug.split('/').slice(0, -1).map((seg, i, a) => { const sl = a.slice(0, i + 1).join('/') + '/index'; return ctx.slugs.has(sl) || ctx.folders.has(a.slice(0, i + 1).join('/')) ? `<span><a href="/${esc(a.slice(0, i + 1).join('/'))}/">${esc(seg.replace(/-/g, ' '))}</a></span>` : `<span>${esc(seg.replace(/-/g, ' '))}</span>` }).join('') +
-    `<span>${esc(p.title)}</span></nav>`
+  const mdLeg = leg ? legislationMicrodata(p, url) : { attrs: '', force: '' }
+  const cl = crumbList(ctx, p, base), posOf = new Map(cl.map((c, i) => [c.url, i + 1]))
+  const item = (name, href, pos, cls = '') => `<span${cls}${pos ? ` itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"` : ''}>${href ? `<a${pos ? ' itemprop="item"' : ''} href="${esc(href)}">` : ''}${pos ? `<span itemprop="name">${esc(name)}</span>` : esc(name)}${href ? '</a>' : ''}${pos ? `<meta itemprop="position" content="${pos}">` : ''}</span>`
+  const crumbs = p.slug === 'index' || p.noCrumbs ? '' : '<nav class="crumbs" aria-label="Breadcrumb" itemscope itemtype="https://schema.org/BreadcrumbList">' + item('Home', '/', 1, ' class="h"') +
+    p.slug.split('/').slice(0, -1).map((seg, i, a) => { const folder = a.slice(0, i + 1).join('/'), href = `/${folder}/`, linked = ctx.slugs.has(folder + '/index') || ctx.folders.has(folder); return linked ? item(seg.replace(/-/g, ' '), href, posOf.get(base + href)) : item(seg.replace(/-/g, ' '), '', 0) }).join('') +
+    item(p.title, '', cl.length) + '</nav>'
   const src = typeof p.fm?.source_url === 'string' && /^https?:\/\//.test(p.fm.source_url) ? `<a class="external" rel="noopener" href="${esc(p.fm.source_url)}">Official source</a>` : ''
   const info = site.meta?.show ? docInfo(p, site) : ''
   const meta = [p.dated || p.showDate ? fmtDate(p.date) : '', p.mins ? `${p.mins} min read` : '', src].filter(Boolean).join(' &middot; ')
@@ -58,6 +64,7 @@ export function pageHtml(ctx, p) {
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(p.title)}"><meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${esc(og)}">
 <meta name="theme-color" content="${esc(site.theme.colors.light.light)}">
 <link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest">
+${jsonLd(ctx, p, { url, desc, base, lastmod: p.lastmod })}
 <link rel="alternate" type="application/rss+xml" title="${esc(site.title)}" href="/index.xml">
 <link rel="alternate" type="text/plain" title="llms.txt" href="/llms.txt">
 ${hasMd ? `<link rel="alternate" type="text/markdown" href="/${esc(p.slug)}/llms.txt">` : ''}
@@ -70,8 +77,8 @@ ${hasMd ? `<link rel="alternate" type="text/markdown" href="/${esc(p.slug)}/llms
 <aside class="sidebar left"><h2 class="site-title"><a href="/">${esc(site.title)}</a></h2>
 <div class="tools"><button class="search-btn" type="button" aria-label="Search">Search</button><button id="theme" type="button" aria-label="Switch between light and dark mode" title="Switch between light and dark mode"><span class="to-dark"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg> Dark mode</span><span class="to-light"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg> Light mode</span></button><button id="reader" type="button" aria-label="Toggle reader mode (hide sidebars)" title="Toggle reader mode (hide sidebars)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4h7a3 3 0 0 1 3 3v14a2 2 0 0 0-2-2H2zM22 4h-7a3 3 0 0 0-3 3v14a2 2 0 0 1 2-2h8z"/></svg> <span>Reader</span></button></div>
 <details class="explorer-wrap" id="ex-wrap"><summary class="menu">Pages</summary>${explorer}</details></aside>
-<main>${crumbs}
-<div class="title-row"><h1 class="article-title">${esc(p.title)}</h1>${copyMenu}</div>
+<main${mdLeg.attrs}>${mdLeg.force}${crumbs}
+<div class="title-row"><h1 class="article-title"${leg ? ' itemprop="name"' : ''}>${esc(p.title)}</h1>${copyMenu}</div>
 ${meta ? `<p class="meta">${meta}</p>` : ''}${tags}${info}
 <article class="${esc(['popover-hint', ...(p.cssclasses || [])].join(' '))}">${p.html}</article>
 </main>
@@ -101,6 +108,11 @@ function docInfo(p, site) {
     else if (typeof v === 'string' && /^https?:\/\//.test(v)) val = `<a class="external" rel="noopener" href="${esc(v)}">${esc(v.replace(/^https?:\/\//, ''))}</a>`
     else if (k === 'language') val = esc(LANG[v] ?? String(v))
     else val = esc(String(v))
+    const ip = isLegislation(p) ? ITEMPROP[k] : null
+    if (ip && v instanceof Date) val = `<time itemprop="${ip}" datetime="${val}">${val}</time>`
+    else if (ip === 'legislationDate' && /^\d{4}-\d{2}-\d{2}/.test(String(v))) val = `<time itemprop="${ip}" datetime="${esc(String(v).slice(0, 10))}">${esc(String(v))}</time>`
+    else if (ip === 'isBasedOn') val = val.replace('<a ', '<a itemprop="isBasedOn" ')
+    else if (ip) val = `<span itemprop="${ip}">${val}</span>`
     rows.push(`<div><dt>${esc(label)}</dt><dd>${val}</dd></div>`)
   }
   if (Array.isArray(fm.sections)) rows.push(`<div><dt>Sections</dt><dd>${fm.sections.length}</dd></div>`)
