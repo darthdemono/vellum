@@ -190,9 +190,9 @@
       const order = [...ns].sort((a, b) => (b.i === g.cur) - (a.i === g.cur) || b.deg - a.deg)
       const v = { s: 1, x: 0, y: 0 }; let alpha = 1, hover = null, drag = null, pan = null, moved = false, raf = 0
       const step = () => {
-        for (let i = 0; i < ns.length; i++) { const a = ns[i]; for (let j = i + 1; j < ns.length; j++) { const b = ns[j]; const dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy + 0.01; if (d2 > k * k * 36) continue; const d = Math.sqrt(d2), f = ((k * k) / d2) * alpha * 1.2; a.vx += (dx / d) * f; a.vy += (dy / d) * f; b.vx -= (dx / d) * f; b.vy -= (dy / d) * f } }
+        for (let i = 0; i < ns.length; i++) { const a = ns[i]; for (let j = i + 1; j < ns.length; j++) { const b = ns[j]; const dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy + 0.01; if (d2 > k * k * 36) continue; const d = Math.sqrt(d2), f = Math.min(((k * k) / d2) * alpha * 1.2, 6); a.vx += (dx / d) * f; a.vy += (dy / d) * f; b.vx -= (dx / d) * f; b.vy -= (dy / d) * f } }
         for (const e of es) { const dx = e.b.x - e.a.x, dy = e.b.y - e.a.y, d = Math.sqrt(dx * dx + dy * dy) || 1, f = (d - k) * 0.04 * alpha; e.a.vx += (dx / d) * f; e.a.vy += (dy / d) * f; e.b.vx -= (dx / d) * f; e.b.vy -= (dy / d) * f }
-        for (const n of ns) { n.vx -= n.x * 0.012 * alpha; n.vy -= n.y * 0.012 * alpha; if (n === drag) { n.vx = n.vy = 0; continue } n.vx *= 0.6; n.vy *= 0.6; n.x += n.vx; n.y += n.vy }
+        for (const n of ns) { n.vx -= n.x * 0.012 * alpha; n.vy -= n.y * 0.012 * alpha; if (n === drag) { n.vx = n.vy = 0; continue } n.vx = Math.max(-30, Math.min(30, n.vx * 0.6)); n.vy = Math.max(-30, Math.min(30, n.vy * 0.6)); n.x += n.vx; n.y += n.vy }
         alpha *= 0.985
       }
       const home = () => {
