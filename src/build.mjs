@@ -112,6 +112,19 @@ export async function build(site, { log = console.log } = {}) {
   const zipName = site.name + '-vault.zip'
   const ctx = { dupTitles, homeMd: fullOk ? '/llms-full.txt' : '/llms.txt', vaultZip: '/' + zipName, site, ver, slugs, folders, lazyTree, explorer: (slug) => explorerHtml(tree, slug) }
   const sink = new Sink(site.out, path.join(site.cache, 'manifest.json'))
+  // lastmod that means something: a page's date moves only when its own source changes (a build date on every URL makes search engines ignore the field)
+  {
+    const lmFile = path.join(site.cache, 'lastmod.json'), today = new Date().toISOString().slice(0, 10), next = {}
+    let prev = {}
+    try { prev = JSON.parse(fs.readFileSync(lmFile, 'utf8')) } catch { /* first build: every page dates from today */ }
+    for (const p of all) {
+      const h = hash(String(p.fmRaw ?? '') + '\n' + String(p.body ?? '') + '\n' + p.title)
+      next[p.slug] = prev[p.slug]?.h === h ? prev[p.slug] : { h, d: today }
+      p.lastmod = next[p.slug].d
+    }
+    fs.mkdirSync(site.cache, { recursive: true })
+    fs.writeFileSync(lmFile, JSON.stringify(next))
+  }
 
   // 4. emit pages (+ aliases, og, llms)
   const ogDir = path.join(site.cache, 'og')
@@ -155,7 +168,7 @@ export async function build(site, { log = console.log } = {}) {
     if (sink.old[zipName] === key && fs.existsSync(path.join(site.out, zipName))) { sink.now[zipName] = key; sink.stats.skipped++ } else sink.write(zipName, makeZip(files), key)
   }
   sink.write('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${base}/sitemap.xml\n`)
-  sink.write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((p) => `<url><loc>${esc(base + (p.slug === 'index' ? '/' : encodeURI(hrefOf(p.slug))))}</loc><lastmod>${p.updated.toISOString().slice(0, 10)}</lastmod></url>`).join('\n')}\n</urlset>\n`)
+  sink.write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((p) => `<url><loc>${esc(base + (p.slug === 'index' ? '/' : encodeURI(hrefOf(p.slug))))}</loc><lastmod>${p.lastmod ?? p.updated.toISOString().slice(0, 10)}</lastmod></url>`).join('\n')}\n</urlset>\n`)
   const recent = [...pages].sort((a, b) => b.date - a.date).slice(0, 30)
   sink.write('index.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>${esc(site.title)}</title><link>${base}</link><description>${esc(site.description || site.title)}</description>\n${recent.map((p) => `<item><title>${esc(p.title)}</title><link>${esc(base + encodeURI(hrefOf(p.slug)))}</link><guid>${esc(base + encodeURI(hrefOf(p.slug)))}</guid><pubDate>${p.date.toUTCString()}</pubDate><description>${esc(p.desc)}</description></item>`).join('\n')}\n</channel></rss>\n`)
   // icons
