@@ -1,5 +1,5 @@
 // Search and structured data: schema.org JSON-LD (WebSite, Dataset, BreadcrumbList, WebPage, Legislation) and the microdata that goes with it.
-import { esc, hrefOf } from './util.mjs'
+import { esc, hrefOf, folderLabel } from './util.mjs'
 
 const FORCE = { repealed: 'NotInForce', 'in force': 'InForce', 'partially in force': 'PartiallyInForce' }
 const iso = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null)
@@ -8,6 +8,17 @@ const clean = (o) => JSON.parse(JSON.stringify(o, (k, v) => (v === '' || v == nu
 /** A description a search result can show: no leading symbols, no half-sentence "WHEREAS" run-on, whitespace collapsed. */
 export function cleanDesc(s) {
   return String(s ?? '').replace(/^[^\p{L}\p{N}"'(\[]+/u, '').replace(/\s+/g, ' ').trim()
+}
+
+/** What a search result shows for an act: name, citation, jurisdiction, the long title, and the status when it is not in force. */
+export function legDesc(p, site) {
+  const fm = p.fm ?? {}
+  const long = String(fm.description ?? '').replace(/\s+/g, ' ').split(/\s+(?=WHEREAS\b|Whereas\b|It is hereby\b|It is enacted\b|Preamble\b)/)[0].replace(/^[^\p{L}\p{N}"'(\[]+/u, '').trim()
+  const parts = [`${p.title}${fm.act_citation && !String(p.title).includes(fm.act_citation) ? ` (${fm.act_citation})` : ''}${site?.jurisdiction ? `, ${site.jurisdiction}` : ''}.`]
+  if (long && !long.startsWith(p.title)) parts.push(long.endsWith('.') ? long : long + '.')
+  if (String(fm.status ?? '').toLowerCase() === 'repealed') parts.push('Status: repealed.')
+  const out = parts.join(' ')
+  return out.length > 200 ? out.slice(0, 197).replace(/\s+\S*$/, '') + '...' : out
 }
 
 export function isLegislation(p) {
@@ -20,7 +31,7 @@ export function crumbList(ctx, p, base) {
   const segs = p.slug.split('/').slice(0, -1), out = [{ name: 'Home', url: base + '/' }]
   segs.forEach((seg, i, a) => {
     const folder = a.slice(0, i + 1).join('/')
-    if (ctx.slugs.has(folder + '/index') || ctx.folders.has(folder)) out.push({ name: seg.replace(/-/g, ' '), url: `${base}/${folder}/` })
+    if (ctx.slugs.has(folder + '/index') || ctx.folders.has(folder)) out.push({ name: folderLabel(seg), url: `${base}/${folder}/` })
   })
   out.push({ name: p.title, url: base + encodeURI(hrefOf(p.slug)) })
   return out
@@ -40,6 +51,7 @@ export function legislationNode(ctx, p, url, desc) {
     identifier: fm.citation_id ?? p.slug.split('/').pop(),
     legislationType: fm.act_kind,
     legislationDate: iso(fm.enacted_at),
+    legislationRepeals: (ctx.repeals?.get(p.slug) ?? []).map((s) => ({ '@id': ctx.baseUrl + encodeURI(hrefOf(s)) + '#legislation' })),
     legislationJurisdiction: { '@type': 'Country', name: fm.jurisdiction ?? site.jurisdiction ?? undefined },
     legislationLegalForce: FORCE[status] ? 'https://schema.org/' + FORCE[status] : undefined,
     inLanguage: fm.language,
