@@ -62,7 +62,7 @@ export function legislationNode(ctx, p, url, desc) {
 
 export function jsonLd(ctx, p, { url, desc, base, lastmod }) {
   const { site } = ctx, home = p.slug === 'index'
-  const author = site.author ? { '@type': 'Person', name: site.author, url: site.authorUrl ?? undefined } : undefined
+  const author = site.author ? { '@type': 'Person', name: site.author, url: site.authorUrl ?? undefined, sameAs: site.authorSameAs } : undefined
   const graph = []
   graph.push({ '@type': 'WebSite', '@id': base + '/#website', url: base + '/', name: site.title, description: site.description, inLanguage: site.lang || 'en', publisher: author })
   if (home && ctx.vaultZip) {

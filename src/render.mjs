@@ -58,6 +58,7 @@ export function pageHtml(ctx, p) {
 <html lang="${esc(site.lang || 'en')}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
+<meta name="robots" content="index,follow,max-snippet:-1,max-image-preview:large,max-video-preview:-1">
 <link rel="canonical" href="${esc(url)}">
 <meta property="og:type" content="${p.slug === 'index' ? 'website' : 'article'}"><meta property="og:site_name" content="${esc(site.title)}">
 <meta property="og:title" content="${esc(p.title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${esc(url)}">
