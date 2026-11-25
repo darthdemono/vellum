@@ -11,7 +11,7 @@ import { resolveFonts } from './fonts.mjs'
 import { ogKey, ogRender, iconSvg, iconPng, ico } from './og.mjs'
 import { pageLlms, siteLlms, siteLlmsFull } from './llms.mjs'
 import { makeZip } from './zip.mjs'
-import { Sink, esc, hash, hrefOf, outFileOf, slugSegment } from './util.mjs'
+import { Sink, esc, hash, hrefOf, outFileOf, slugSegment, folderLabel } from './util.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const asset = (f) => fs.readFileSync(path.join(here, '../assets', f), 'utf8')
@@ -83,7 +83,7 @@ export async function build(site, { log = console.log } = {}) {
     const kids = new Set()
     for (const p of pages) if (p.slug.startsWith(f + '/')) { const rest = p.slug.slice(f.length + 1).split('/'); kids.add(rest.length === 1 ? p.slug : f + '/' + rest[0]) }
     const items = [...kids].sort().map((s) => bySlug.has(s) ? { href: hrefOf(s), title: bySlug.get(s).title, desc: bySlug.get(s).desc } : { href: '/' + s + '/', title: s.split('/').pop().replace(/-/g, ' '), desc: '' })
-    generated.push({ slug: f + '/index', rel: f + '/index.md', title: f.split('/').pop().replace(/-/g, ' '), html: list(items), tags: [], generated: true, date: new Date(), toc: [], backlinks: [], desc: '' })
+    generated.push({ slug: f + '/index', rel: f + '/index.md', title: folderLabel(f.split('/').pop()), html: list(items), tags: [], generated: true, date: new Date(), toc: [], backlinks: [], desc: '' })
   }
   const tagMap = new Map()
   // a nested tag Work/AgamirHashi also lists under its parent Work, as on the previous site
@@ -110,7 +110,15 @@ export async function build(site, { log = console.log } = {}) {
   for (const p of all) titleCount.set(p.title, (titleCount.get(p.title) ?? 0) + 1)
   const dupTitles = new Set([...titleCount].filter(([, n]) => n > 1).map(([t]) => t))
   const zipName = site.name + '-vault.zip'
-  const ctx = { dupTitles, homeMd: fullOk ? '/llms-full.txt' : '/llms.txt', vaultZip: '/' + zipName, site, ver, slugs, folders, lazyTree, explorer: (slug) => explorerHtml(tree, slug) }
+  const repeals = new Map(), prevNext = new Map()
+  {
+    const byStem = new Map(pages.map((p) => [p.slug.split('/').pop(), p]))
+    for (const p of pages) { const t = byStem.get(String(p.fm?.repealed_by ?? '')); if (t) repeals.set(t.slug, [...(repeals.get(t.slug) ?? []), p.slug]) }
+    const groups = new Map()
+    for (const p of pages) if (!p.generated && !p.home && p.slug.includes('/') && p.fm?.act_citation) { const f = p.slug.split('/').slice(0, -1).join('/'); groups.set(f, [...(groups.get(f) ?? []), p]) }
+    for (const list of groups.values()) { list.sort((a, b) => Number(a.fm.act_id ?? 0) - Number(b.fm.act_id ?? 0) || a.slug.localeCompare(b.slug, 'en', { numeric: true })); list.forEach((p, i) => prevNext.set(p.slug, { prev: list[i - 1], next: list[i + 1] })) }
+  }
+  const ctx = { repeals, prevNext, baseUrl: 'https://' + site.baseUrl, dupTitles, homeMd: fullOk ? '/llms-full.txt' : '/llms.txt', vaultZip: '/' + zipName, site, ver, slugs, folders, lazyTree, explorer: (slug) => explorerHtml(tree, slug) }
   const sink = new Sink(site.out, path.join(site.cache, 'manifest.json'))
   // lastmod that means something: a page's date moves only when its own source changes (a build date on every URL makes search engines ignore the field)
   {

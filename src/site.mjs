@@ -1,3 +1,4 @@
+import { folderLabel } from './util.mjs'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -71,7 +72,7 @@ export function buildTree(pages, site) {
     const rank = (n) => { const i = order.indexOf(n.name.toLowerCase()); return i < 0 ? 999 : i }
     folders.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'en', { numeric: true }))
     files.sort((a, b) => (site.explorer.byDate === false ? 0 : b.t - a.t) || a.name.localeCompare(b.name, 'en', { numeric: true }))
-    return [...folders.map((f) => [f.name, f.slug, out(f)]), ...files.map((f) => [f.name, f.slug])]
+    return [...folders.map((f) => [/^[a-z]+-\d+$/i.test(f.name) ? folderLabel(f.name) : f.name, f.slug, out(f)]), ...files.map((f) => [f.name, f.slug])]
   }
   return out(root)
 }

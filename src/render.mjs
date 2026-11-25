@@ -1,6 +1,6 @@
-import { esc, hrefOf } from './util.mjs'
+import { esc, hrefOf, folderLabel } from './util.mjs'
 import { ICONS } from './icons.mjs'
-import { cleanDesc, isLegislation, jsonLd, ITEMPROP, legislationMicrodata, crumbList } from './seo.mjs'
+import { cleanDesc, legDesc, isLegislation, jsonLd, ITEMPROP, legislationMicrodata, crumbList } from './seo.mjs'
 
 const fmtDate = (d) => d.toLocaleDateString('en-GB', { year: 'numeric', month: 'short', day: 'numeric' })
 
@@ -21,15 +21,16 @@ export function pageHtml(ctx, p) {
   const segs = p.slug.split('/'), parent = (segs[segs.length - 1] === 'index' ? segs[segs.length - 3] : segs[segs.length - 2])?.replace(/-/g, ' ')
   const pageName = ctx.dupTitles?.has(p.title) && parent ? `${p.title} (${parent})` : p.title
   const leg = isLegislation(p)
+  const pn = ctx.prevNext?.get(p.slug)
   const cite = leg && p.fm.act_citation && !String(p.title).includes(p.fm.act_citation) ? ` (${p.fm.act_citation})` : ''   // "The Public Gambling Act, 1867 (Act No. II of 1867)" is what people search for
   const title = p.slug === 'index' ? site.title : `${pageName}${cite} | ${site.title}`
-  const desc = cleanDesc(p.desc) || site.description || ''
+  const desc = leg ? legDesc(p, site) : cleanDesc(p.desc) || site.description || ''
   const og = `${base}/og/${p.slug}.png`
   const mdLeg = leg ? legislationMicrodata(p, url) : { attrs: '', force: '' }
   const cl = crumbList(ctx, p, base), posOf = new Map(cl.map((c, i) => [c.url, i + 1]))
   const item = (name, href, pos, cls = '') => `<span${cls}${pos ? ` itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"` : ''}>${href ? `<a${pos ? ' itemprop="item"' : ''} href="${esc(href)}">` : ''}${pos ? `<span itemprop="name">${esc(name)}</span>` : esc(name)}${href ? '</a>' : ''}${pos ? `<meta itemprop="position" content="${pos}">` : ''}</span>`
   const crumbs = p.slug === 'index' || p.noCrumbs ? '' : '<nav class="crumbs" aria-label="Breadcrumb" itemscope itemtype="https://schema.org/BreadcrumbList">' + item('Home', '/', 1, ' class="h"') +
-    p.slug.split('/').slice(0, -1).map((seg, i, a) => { const folder = a.slice(0, i + 1).join('/'), href = `/${folder}/`, linked = ctx.slugs.has(folder + '/index') || ctx.folders.has(folder); return linked ? item(seg.replace(/-/g, ' '), href, posOf.get(base + href)) : item(seg.replace(/-/g, ' '), '', 0) }).join('') +
+    p.slug.split('/').slice(0, -1).map((seg, i, a) => { const folder = a.slice(0, i + 1).join('/'), href = `/${folder}/`, linked = ctx.slugs.has(folder + '/index') || ctx.folders.has(folder); return linked ? item(folderLabel(seg), href, posOf.get(base + href)) : item(folderLabel(seg), '', 0) }).join('') +
     item(p.title, '', cl.length) + '</nav>'
   const src = typeof p.fm?.source_url === 'string' && /^https?:\/\//.test(p.fm.source_url) ? `<a class="external" rel="noopener" href="${esc(p.fm.source_url)}">Official source</a>` : ''
   const info = site.meta?.show ? docInfo(p, site) : ''
@@ -80,6 +81,7 @@ ${hasMd ? `<link rel="alternate" type="text/markdown" href="/${esc(p.slug)}/llms
 <main${mdLeg.attrs}>${mdLeg.force}${crumbs}
 <div class="title-row"><h1 class="article-title"${leg ? ' itemprop="name"' : ''}>${esc(p.title)}</h1>${copyMenu}</div>
 ${meta ? `<p class="meta">${meta}</p>` : ''}${tags}${info}
+${pn ? `<nav class="prevnext" aria-label="Neighbouring acts">${pn.prev ? `<a rel="prev" href="${esc(hrefOf(pn.prev.slug))}">&larr; ${esc(pn.prev.title)}</a>` : '<span></span>'}${pn.next ? `<a rel="next" href="${esc(hrefOf(pn.next.slug))}">${esc(pn.next.title)} &rarr;</a>` : ''}</nav>` : ''}
 <article class="${esc(['popover-hint', ...(p.cssclasses || [])].join(' '))}">${p.html}</article>
 </main>
 <aside class="sidebar right">${graph}${toc}${bl}</aside></div>

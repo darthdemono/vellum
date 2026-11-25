@@ -4,6 +4,11 @@ import crypto from 'node:crypto'
 import zlib from 'node:zlib'
 
 export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+/** A folder name as a label: "volume-01" -> "Volume 1"; any other name only loses its hyphens. */
+export const folderLabel = (seg) => {
+  const m = /^([a-z]+)-0*(\d+)$/i.exec(String(seg))
+  return m ? `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}` : String(seg).replace(/-/g, ' ')
+}
 export const hash = (...parts) => crypto.createHash('sha1').update(parts.join('\x00')).digest('hex').slice(0, 16)
 
 // Same rules as Quartz so existing URLs keep working.
