@@ -118,6 +118,7 @@ function docInfo(p, site) {
     else if (ip) val = `<span itemprop="${ip}">${val}</span>`
     rows.push(`<div><dt>${esc(label)}</dt><dd>${val}</dd></div>`)
   }
+  if (site.meta?.dates) { const d = fm.datetime ?? fm.date ?? fm.created; if (d) rows.unshift(`<div><dt>Date</dt><dd>${esc(String(d instanceof Date ? d.toISOString() : d).slice(0, 10))}</dd></div>`); if (p.updated) rows.push(`<div><dt>Updated</dt><dd>${p.updated.toISOString().slice(0, 10)}</dd></div>`) }
   if (Array.isArray(fm.sections)) rows.push(`<div><dt>Sections</dt><dd>${fm.sections.length}</dd></div>`)
   if (!rows.length) return ''
   return `<details class="docinfo" open><summary>${esc(site.meta?.title ?? 'Document information')}</summary><dl>${rows.join('')}</dl></details>`
