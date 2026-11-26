@@ -42,7 +42,12 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid var(--lightgray
 .shiki,.shiki span{color:var(--shiki-light)}[data-theme=dark] .shiki,[data-theme=dark] .shiki span{color:var(--shiki-dark)}
 .footnotes{font-size:.9rem}.footnotes-sep{margin-top:3rem}
 .math-display{overflow-x:auto;text-align:center}
-.mermaid-src{background:none!important;display:flex;justify-content:center}
+.mermaid-src{background:none!important;display:flex;justify-content:center}.mermaid-src[hidden]{display:none}
+.mermaid svg{cursor:zoom-in;max-width:100%;height:auto}
+#mm-modal{position:fixed;inset:0;background:#000b;z-index:80;display:flex;align-items:center;justify-content:center;padding:3vh 3vw}#mm-modal[hidden]{display:none}
+#mm-modal .mm-box{user-select:none;-webkit-user-select:none;position:relative;width:100%;height:100%;background:var(--light);border:1px solid var(--lightgray);border-radius:12px;overflow:hidden;cursor:grab;touch-action:none}#mm-modal .mm-box.drag{cursor:grabbing}
+#mm-modal svg{position:absolute;left:0;top:0;max-width:none!important;transform-origin:0 0;cursor:inherit}
+#mm-modal .mm-bar{position:absolute;top:.6rem;right:.6rem;display:flex;gap:.4rem;z-index:2}#mm-modal .mm-bar button{font:inherit;background:var(--light);color:var(--dark);border:1px solid var(--lightgray);border-radius:6px;padding:.25rem .65rem;cursor:pointer}
 .task-list-item{list-style:none}
 /* extended lists: literal legal markers with a hanging indent */
 ol.xl{list-style:none;padding-left:0;margin:.8rem 0}

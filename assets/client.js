@@ -158,7 +158,33 @@
       const dark = root.dataset.theme === 'dark'
       window.mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'loose', fontFamily: getComputedStyle(document.body).fontFamily })
       mm.forEach((c, i) => { let d = c.closest('pre')?.nextElementSibling; if (!d?.classList.contains('mermaid')) { d = document.createElement('div'); d.className = 'mermaid'; c.closest('pre').after(d); c.closest('pre').hidden = true } d.removeAttribute('data-processed'); d.textContent = srcs[i] })
-      window.mermaid.run({ querySelector: '.mermaid' })
+      window.mermaid.run({ querySelector: '.mermaid' }).then(() => $$('.mermaid svg').forEach((s) => { s.title = 'Click to zoom and move'; s.onclick = () => openDiagram(s) }))
+    }
+    // full-screen viewer: wheel or +/- to zoom, drag to move, 0 to fit, Esc to close
+    const openDiagram = (src) => {
+      let m = $('#mm-modal')
+      if (!m) { m = document.createElement('div'); m.id = 'mm-modal'; m.hidden = true; m.innerHTML = '<div class="mm-box"><div class="mm-bar"><button data-a="in" aria-label="Zoom in">+</button><button data-a="out" aria-label="Zoom out">&minus;</button><button data-a="fit">Fit</button><button data-a="x" aria-label="Close">Close</button></div></div>'; document.body.append(m) }
+      const box = m.querySelector('.mm-box'); box.querySelector('svg')?.remove()
+      const svg = src.cloneNode(true); svg.onclick = null; svg.removeAttribute('style'); box.append(svg)
+      const vb = src.viewBox.baseVal, w0 = vb?.width || src.getBoundingClientRect().width, h0 = vb?.height || src.getBoundingClientRect().height
+      svg.setAttribute('width', w0); svg.setAttribute('height', h0)
+      m.hidden = false
+      let s = 1, x = 0, y = 0
+      const apply = () => { svg.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + s + ')' }
+      const fit = () => { const W = box.clientWidth, H = box.clientHeight; s = Math.min(W / w0, H / h0) * 0.95; x = (W - w0 * s) / 2; y = (H - h0 * s) / 2; apply() }
+      const zoom = (k, cx, cy) => { const n = Math.min(Math.max(s * k, 0.05), 40); x = cx - (cx - x) * (n / s); y = cy - (cy - y) * (n / s); s = n; apply() }
+      const mid = () => [box.clientWidth / 2, box.clientHeight / 2]
+      fit()
+      box.onwheel = (e) => { e.preventDefault(); const r = box.getBoundingClientRect(); zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top) }
+      let drag = null
+      box.onpointerdown = (e) => { if (e.target.closest('.mm-bar')) return; drag = [e.clientX - x, e.clientY - y]; box.classList.add('drag'); box.setPointerCapture(e.pointerId) }
+      box.onpointermove = (e) => { if (drag) { x = e.clientX - drag[0]; y = e.clientY - drag[1]; apply() } }
+      box.onpointerup = () => { drag = null; box.classList.remove('drag') }
+      const close = () => { m.hidden = true; document.removeEventListener('keydown', key) }
+      const key = (e) => { if (e.key === 'Escape') close(); else if (e.key === '+' || e.key === '=') zoom(1.25, ...mid()); else if (e.key === '-') zoom(0.8, ...mid()); else if (e.key === '0') fit() }
+      document.addEventListener('keydown', key)
+      m.querySelector('.mm-bar').onclick = (e) => { const a = e.target.dataset.a; if (a === 'in') zoom(1.25, ...mid()); else if (a === 'out') zoom(0.8, ...mid()); else if (a === 'fit') fit(); else if (a === 'x') close() }
+      m.onclick = (e) => { if (e.target === m) close() }
     }
     const s = document.createElement('script'); s.src = '/static/mermaid.min.js'; s.onload = draw; document.head.append(s)
     $('#theme')?.addEventListener('click', () => setTimeout(() => window.mermaid && draw(), 50))
