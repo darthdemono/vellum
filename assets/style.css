@@ -43,6 +43,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid var(--lightgray
 .footnotes{font-size:.9rem}.footnotes-sep{margin-top:3rem}
 .math-display{overflow-x:auto;text-align:center}
 .mermaid-src{background:none!important;display:flex;justify-content:center}.mermaid-src[hidden]{display:none}
+thead tr:not(:has(th:not(:empty))){display:none}
 .mermaid svg{cursor:zoom-in;max-width:100%;height:auto}
 #mm-modal{position:fixed;inset:0;background:#000b;z-index:80;display:flex;align-items:center;justify-content:center;padding:3vh 3vw}#mm-modal[hidden]{display:none}
 #mm-modal .mm-box{user-select:none;-webkit-user-select:none;position:relative;width:100%;height:100%;background:var(--light);border:1px solid var(--lightgray);border-radius:12px;overflow:hidden;cursor:grab;touch-action:none}#mm-modal .mm-box.drag{cursor:grabbing}
