@@ -4,6 +4,15 @@ const TABLE = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++
 const crc32 = (buf) => { let c = 0xffffffff; for (const b of buf) c = TABLE[(c ^ b) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0 }
 const dos = (d) => ({ time: (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), date: ((Math.max(1980, d.getFullYear()) - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate() })
 
+// The classic end record counts entries in 16 bits; from 65,535 up the real count goes in a ZIP64 record and its locator.
+// ponytail: sizes and offsets stay 32-bit (archives under 4 GiB); Buffer throws past that.
+function zip64End(n, size, offset) {
+  const b = Buffer.alloc(76); b.writeUInt32LE(0x06064b50, 0); b.writeBigUInt64LE(44n, 4); b.writeUInt16LE(45, 12); b.writeUInt16LE(45, 14)
+  b.writeBigUInt64LE(BigInt(n), 24); b.writeBigUInt64LE(BigInt(n), 32); b.writeBigUInt64LE(BigInt(size), 40); b.writeBigUInt64LE(BigInt(offset), 48)
+  b.writeUInt32LE(0x07064b50, 56); b.writeBigUInt64LE(BigInt(offset + size), 64); b.writeUInt32LE(1, 72)
+  return b
+}
+
 /**
  * Build a zip (deflate, UTF-8 names) from [{ name, data: Buffer, mtime: Date }].
  * Same input gives the same bytes, so an unchanged vault leaves the file untouched and rsync sends nothing.
@@ -19,6 +28,7 @@ export function makeZip(entries) {
     parts.push(head, nm, packed); central.push(cd, nm); offset += 30 + nm.length + packed.length
   }
   const size = central.reduce((n, b) => n + b.length, 0), end = Buffer.alloc(22)
-  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(entries.length, 8); end.writeUInt16LE(entries.length, 10); end.writeUInt32LE(size, 12); end.writeUInt32LE(offset, 16)
-  return Buffer.concat([...parts, ...central, end])
+  const n = entries.length, short = Math.min(n, 0xffff)
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(short, 8); end.writeUInt16LE(short, 10); end.writeUInt32LE(size, 12); end.writeUInt32LE(offset, 16)
+  return Buffer.concat([...parts, ...central, ...(n >= 0xffff ? [zip64End(n, size, offset)] : []), end])
 }
